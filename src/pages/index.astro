@@ -1,0 +1,131 @@
+---
+import Base from '../layouts/Base.astro';
+import ToolCard from '../components/ToolCard.astro';
+import { tools, categories } from '../data/tools';
+
+const featured = tools.slice(0, 8);
+const jsonLd = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'WebSite',
+    name: 'androidever',
+    url: 'https://androidever.com',
+    description: 'Free browser-based calculators and command builders for Android developers, designers and power users.',
+    potentialAction: {
+      '@type': 'SearchAction',
+      target: 'https://androidever.com/tools/?q={search_term_string}',
+      'query-input': 'required name=search_term_string',
+    },
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'ItemList',
+    name: 'Android developer tools',
+    itemListElement: tools.map((t, i) => ({
+      '@type': 'ListItem',
+      position: i + 1,
+      name: t.name,
+      url: `https://androidever.com/tools/${t.slug}/`,
+    })),
+  },
+];
+---
+
+<Base
+  title="androidever — free Android tools for developers and designers"
+  description="Fast, free Android utilities: dp to px conversion, DPI calculator, ADB and fastboot command builders, API level lookup, JSON to Kotlin and more. Runs entirely in your browser."
+  jsonLd={jsonLd}
+>
+  <div class="wrap hero">
+    <span class="eyebrow">Android toolbox · no sign-up</span>
+    <h1>Android utilities that<br /><em>just work.</em></h1>
+    <p class="lede">
+      Eleven free tools for the parts of Android work that eat time: density maths, command
+      lines you can never quite remember, resource escaping and store listing limits. No ads in
+      your way, no uploads, no account.
+    </p>
+    <div class="hero-actions">
+      <a class="btn btn-primary" href="/tools/">Open the toolbox →</a>
+      <a class="btn btn-ghost" href="/tools/adb-command-builder/">Build an ADB command</a>
+    </div>
+    <div class="stat-row">
+      <div class="stat"><strong>11</strong><span>TOOLS</span></div>
+      <div class="stat"><strong>100%</strong><span>CLIENT-SIDE</span></div>
+      <div class="stat"><strong>0</strong><span>SIGN-UPS</span></div>
+      <div class="stat"><strong>4</strong><span>CATEGORIES</span></div>
+    </div>
+  </div>
+
+  <section class="wrap">
+    <div class="section-head">
+      <div>
+        <div class="kicker">Most used</div>
+        <h2>Start with these</h2>
+        <p>The tools Android teams reach for every single week.</p>
+      </div>
+      <a class="btn btn-ghost" href="/tools/">All 11 tools</a>
+    </div>
+    <div class="tool-grid">
+      {featured.map((tool) => <ToolCard tool={tool} />)}
+    </div>
+  </section>
+
+  <section class="wrap" style="padding-top: 54px;">
+    <div class="grid-2">
+      <div class="card" style="padding: 26px;">
+        <div class="kicker">Why this exists</div>
+        <h3 style="font-size: 1.15rem;">Built by people who ship Android apps</h3>
+        <p>
+          Every tool here came out of a real annoyance: converting a Figma spec at 2.75x, escaping
+          an apostrophe in <code>strings.xml</code> for the tenth time, or checking whether a title
+          still fits inside Google Play's 30-character limit.
+        </p>
+        <p>
+          They are static pages. Nothing you paste is transmitted anywhere — all the maths runs in
+          your browser, which also means they load instantly on a phone.
+        </p>
+      </div>
+      <div class="card" style="padding: 26px;">
+        <div class="kicker">Categories</div>
+        <h3 style="font-size: 1.15rem;">Find it by what you're doing</h3>
+        <div class="stack" style="margin-top: 10px;">
+          {categories.map((cat) => (
+            <div>
+              <div style="font-family: var(--mono); font-size: 0.78rem; letter-spacing: 0.1em; color: var(--accent); text-transform: uppercase;">{cat}</div>
+              <div class="muted" style="font-size: 0.9rem;">
+                {tools.filter((t) => t.category === cat).map((t) => t.name).join(' · ')}
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="wrap" style="padding-top: 54px;">
+    <div class="section-head">
+      <div>
+        <div class="kicker">Questions</div>
+        <h2>Before you ask</h2>
+      </div>
+    </div>
+    <div class="faq">
+      <details open>
+        <summary>Are these tools really free?</summary>
+        <p>Yes. No accounts, no limits and no paywalled results. The site is supported by lightweight display advertising, which is why you may see an ad slot on longer pages.</p>
+      </details>
+      <details>
+        <summary>Do you store the code or JSON I paste in?</summary>
+        <p>No. Conversion tools run as JavaScript in your browser. Nothing is posted to a server, and refreshing the page clears everything.</p>
+      </details>
+      <details>
+        <summary>Which Android versions do the converters support?</summary>
+        <p>The dp/px and density tools use the standard Android density buckets (ldpi through xxxhdpi) plus custom DPI, so they work for anything from Android 1.6 to the current release.</p>
+      </details>
+      <details>
+        <summary>Can I use the tools offline?</summary>
+        <p>Once a page is loaded in your browser it keeps working, because the logic is entirely client-side. Many developers keep the ADB builder pinned in a tab.</p>
+      </details>
+    </div>
+  </section>
+</Base>

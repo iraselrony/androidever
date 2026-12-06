@@ -1,0 +1,156 @@
+---
+import ToolPage from '../../layouts/ToolPage.astro';
+---
+
+<ToolPage
+  slug="fastboot-command-builder"
+  intro="Generate fastboot commands for flashing partitions, booting images and checking device state. Built so you do not typo the one command that matters."
+  steps={[
+    'Boot the device into the bootloader: adb reboot bootloader, or hold Power + Volume Down.',
+    'Choose the action, type the partition and image file name, then copy the command.',
+    'Run fastboot devices first to confirm the machine sees the device before flashing anything.',
+  ]}
+  faqs={[
+    { q: 'What is the difference between adb and fastboot?', a: 'adb talks to a running Android system over USB debugging. fastboot talks to the bootloader while the phone is in fastboot mode, which is how you flash partitions and unlock a bootloader.' },
+    { q: 'Is fastboot flashing dangerous?', a: 'Yes. Flashing the wrong image to the wrong partition can brick the device or wipe data. Always confirm the device codename with fastboot getvar product, and never flash a vendor-specific image to another model.' },
+    { q: 'Why does fastboot say "waiting for device"?', a: 'The phone is not in fastboot mode, the USB driver is missing, or the cable is charge-only. Check fastboot devices; on Windows install the Google USB driver.' },
+    { q: 'How do I unlock a bootloader?', a: 'Run fastboot flashing unlock (Pixel and many modern devices) or fastboot oem unlock (older devices). Both wipe user data, and some manufacturers require an unlock code from their developer portal.' },
+  ]}
+>
+  <div class="field-grid">
+    <div class="field">
+      <label for="action">Action</label>
+      <select id="action">
+        <option value="flash">Flash an image to a partition</option>
+        <option value="boot">Boot an image without flashing</option>
+        <option value="devices">List fastboot devices</option>
+        <option value="getvar">Read a device variable</option>
+        <option value="unlock">Unlock the bootloader</option>
+        <option value="lock">Re-lock the bootloader</option>
+        <option value="reboot">Reboot the device</option>
+        <option value="slot">Set the active slot</option>
+        <option value="erase">Erase a partition</option>
+        <option value="format">Format userdata</option>
+      </select>
+    </div>
+  </div>
+
+  <div id="fields" class="field-grid" style="margin-top: 18px;"></div>
+
+  <div class="output" style="margin-top: 18px;">
+    <span class="label">Command</span>
+    <div id="cmd" style="white-space: pre-wrap; word-break: break-all;">—</div>
+    <button class="copy-btn" id="copy" type="button">Copy command</button>
+  </div>
+  <p id="note" class="note warn" style="margin-top: 16px;"></p>
+
+  <script>
+    type FieldDef = { key: string; label: string; placeholder: string; value?: string; options?: string[] };
+    type ActionDef = { fields: FieldDef[]; build: (v: Record<string, string>) => string; note: string };
+
+    const actions: Record<string, ActionDef> = {
+      flash: {
+        fields: [
+          { key: 'partition', label: 'Partition', placeholder: 'boot' , options: ['boot', 'init_boot', 'recovery', 'dtbo', 'vbmeta', 'system', 'vendor', 'super'] },
+          { key: 'image', label: 'Image file', placeholder: 'boot.img', value: 'boot.img' },
+        ],
+        build: (v) => `fastboot flash ${v.partition || 'boot'} ${v.image}`,
+        note: 'Flashing boot or vbmeta on a locked bootloader will fail. Confirm the slot with fastboot getvar current-slot before flashing on A/B devices.',
+      },
+      boot: {
+        fields: [{ key: 'image', label: 'Image file', placeholder: 'twrp.img', value: 'twrp.img' }],
+        build: (v) => `fastboot boot ${v.image}`,
+        note: 'This loads the image into memory only — nothing is written until the device reboots.',
+      },
+      devices: {
+        fields: [],
+        build: () => 'fastboot devices',
+        note: 'No output means the bootloader is not visible: check the cable, the USB mode and the driver.',
+      },
+      getvar: {
+        fields: [{ key: 'name', label: 'Variable', placeholder: 'product', value: 'product' }],
+        build: (v) => `fastboot getvar ${v.name}`,
+        note: 'Useful variables: product (device codename), current-slot, unlocked, battery-voltage, version-baseband.',
+      },
+      unlock: {
+        fields: [],
+        build: () => 'fastboot flashing unlock',
+        note: 'This erases all user data. Some OEMs require fastboot oem unlock with a vendor-unlock code instead.',
+      },
+      lock: {
+        fields: [],
+        build: () => 'fastboot flashing lock',
+        note: 'Re-locking a bootloader with a modified system image can make the device unbootable. Restore stock images first.',
+      },
+      reboot: {
+        fields: [{ key: 'target', label: 'Target', placeholder: 'system', options: ['system', 'bootloader', 'recovery', 'fastboot'] }],
+        build: (v) => `fastboot reboot ${v.target || 'system'}`.trim(),
+        note: 'Leave the target as system for a normal restart.',
+      },
+      slot: {
+        fields: [{ key: 'slot', label: 'Slot', placeholder: 'a', options: ['a', 'b'] }],
+        build: (v) => `fastboot --set-active=${v.slot || 'a'}`,
+        note: 'Only applies to A/B devices. Changing slots is often how a failed update is rolled back.',
+      },
+      erase: {
+        fields: [{ key: 'partition', label: 'Partition', placeholder: 'misc', value: 'misc' }],
+        build: (v) => `fastboot erase ${v.partition}`,
+        note: 'Erasing a partition needs an unlocked bootloader and leaves no copy behind.',
+      },
+      format: {
+        fields: [],
+        build: () => 'fastboot format:ext4 userdata',
+        note: 'Wipes the entire data partition including internal storage and encryption keys.',
+      },
+    };
+
+    const actionEl = document.getElementById('action') as HTMLSelectElement;
+    const fieldsEl = document.getElementById('fields') as HTMLElement;
+    const cmdEl = document.getElementById('cmd') as HTMLElement;
+    const noteEl = document.getElementById('note') as HTMLElement;
+    const copyBtn = document.getElementById('copy') as HTMLButtonElement;
+
+    let values: Record<string, string> = {};
+
+    const render = () => {
+      const def = actions[actionEl.value];
+      values = {};
+      fieldsEl.innerHTML = '';
+      def.fields.forEach((f) => {
+        values[f.key] = f.value ?? f.options?.[0] ?? '';
+        const wrap = document.createElement('div');
+        wrap.className = 'field';
+        const id = `g-${f.key}`;
+        if (f.options) {
+          wrap.innerHTML = `<label for="${id}">${f.label}</label><select id="${id}">${f.options.map((o) => `<option value="${o}">${o}</option>`).join('')}</select>`;
+          const sel = wrap.querySelector('select') as HTMLSelectElement;
+          sel.value = values[f.key];
+          sel.addEventListener('change', () => { values[f.key] = sel.value; update(); });
+        } else {
+          wrap.innerHTML = `<label for="${id}">${f.label}</label><input id="${id}" type="text" placeholder="${f.placeholder}" />`;
+          const input = wrap.querySelector('input') as HTMLInputElement;
+          input.value = values[f.key];
+          input.addEventListener('input', () => { values[f.key] = input.value; update(); });
+        }
+        fieldsEl.appendChild(wrap);
+      });
+      noteEl.textContent = def.note;
+      update();
+    };
+
+    const update = () => { cmdEl.textContent = actions[actionEl.value].build(values); };
+
+    copyBtn.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(cmdEl.textContent ?? '');
+        copyBtn.textContent = 'Copied ✓';
+      } catch {
+        copyBtn.textContent = 'Select and copy manually';
+      }
+      setTimeout(() => (copyBtn.textContent = 'Copy command'), 1600);
+    });
+
+    actionEl.addEventListener('change', render);
+    render();
+  </script>
+</ToolPage>

@@ -1,0 +1,133 @@
+---
+import ToolPage from '../../layouts/ToolPage.astro';
+
+const levels = [
+  [36, '16', 'Baklava', 2025, 'BAKLAVA'],
+  [35, '15', 'Vanilla Ice Cream', 2024, 'VANILLA_ICE_CREAM'],
+  [34, '14', 'Upside Down Cake', 2023, 'UPSIDE_DOWN_CAKE'],
+  [33, '13', 'Tiramisu', 2022, 'TIRAMISU'],
+  [32, '12L', 'Snow Cone v2', 2022, 'S_V2'],
+  [31, '12', 'Snow Cone', 2021, 'S'],
+  [30, '11', 'Red Velvet Cake', 2020, 'R'],
+  [29, '10', 'Quince Tart', 2019, 'Q'],
+  [28, '9', 'Pie', 2018, 'P'],
+  [27, '8.1', 'Oreo', 2017, 'O_MR1'],
+  [26, '8.0', 'Oreo', 2017, 'O'],
+  [25, '7.1', 'Nougat', 2016, 'N_MR1'],
+  [24, '7.0', 'Nougat', 2016, 'N'],
+  [23, '6.0', 'Marshmallow', 2015, 'M'],
+  [22, '5.1', 'Lollipop', 2015, 'LOLLIPOP_MR1'],
+  [21, '5.0', 'Lollipop', 2014, 'LOLLIPOP'],
+  [20, '4.4W', 'KitKat Wear', 2014, 'KITKAT_WATCH'],
+  [19, '4.4', 'KitKat', 2013, 'KITKAT'],
+  [18, '4.3', 'Jelly Bean', 2013, 'JELLY_BEAN_MR2'],
+  [17, '4.2', 'Jelly Bean', 2012, 'JELLY_BEAN_MR1'],
+  [16, '4.1', 'Jelly Bean', 2012, 'JELLY_BEAN'],
+  [15, '4.0.3', 'Ice Cream Sandwich', 2011, 'ICE_CREAM_SANDWICH_MR1'],
+  [14, '4.0', 'Ice Cream Sandwich', 2011, 'ICE_CREAM_SANDWICH'],
+  [13, '3.2', 'Honeycomb', 2011, 'HONEYCOMB_MR2'],
+  [12, '3.1', 'Honeycomb', 2011, 'HONEYCOMB_MR1'],
+  [11, '3.0', 'Honeycomb', 2011, 'HONEYCOMB'],
+  [10, '2.3.3', 'Gingerbread', 2011, 'GINGERBREAD_MR1'],
+  [9, '2.3', 'Gingerbread', 2010, 'GINGERBREAD'],
+  [8, '2.2', 'Froyo', 2010, 'FROYO'],
+  [7, '2.1', 'Eclair', 2010, 'ECLAIR_MR1'],
+  [6, '2.0.1', 'Eclair', 2009, 'ECLAIR_0_1'],
+  [5, '2.0', 'Eclair', 2009, 'ECLAIR'],
+  [4, '1.6', 'Donut', 2009, 'DONUT'],
+  [3, '1.5', 'Cupcake', 2009, 'CUPCAKE'],
+  [2, '1.1', 'Base', 2009, 'BASE_1_1'],
+  [1, '1.0', 'Base', 2008, 'BASE'],
+] as const;
+---
+
+<ToolPage
+  slug="android-api-level-lookup"
+  intro="A searchable table of every Android version, its API level, codename and release year — plus the Build.VERSION_CODES constant to use in code."
+  steps={[
+    'Search by version (14), API level (34), codename (Upside Down Cake) or constant (UPSIDE_DOWN_CAKE).',
+    'Check the minimum SDK you actually need instead of copying a number from an old blog post.',
+    'Use the generated check in Kotlin or Java to guard APIs that were added later.',
+  ]}
+  faqs={[
+    { q: 'What is the latest Android API level?', a: 'Android 16 is API level 36, released in 2025. Newer preview levels ship in the SDK before the stable release and can be installed through Android Studio\'s SDK Manager.' },
+    { q: 'How do I check the API level at runtime?', a: 'Use Build.VERSION.SDK_INT in Kotlin or Java and compare it with the Build.VERSION_CODES constant. On Android 13 (API 33) and above, guard with if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU).' },
+    { q: 'What API level should I set minSdk to?', a: 'Google Play requires new apps to target a recent API level, but minSdk is a product decision. Many apps now pick 24 or 26 to drop pre-2016 devices, while libraries such as Compose require 21 or higher.' },
+    { q: 'Where did the dessert names go?', a: 'Google stopped using public dessert names with Android 10 (API 29), though internal codenames still exist. The codename column shows both the public name and the constant Android uses in code.' },
+  ]}
+>
+  <div class="field-grid">
+    <div class="field">
+      <label for="q">Search</label>
+      <input id="q" type="search" placeholder="API level, version or codename" autocomplete="off" />
+    </div>
+    <div class="field">
+      <label for="target">Code snippet for</label>
+      <select id="target">
+        <option value="33">Android 13 — TIRAMISU (33)</option>
+        <option value="34">Android 14 — UPSIDE_DOWN_CAKE (34)</option>
+        <option value="35">Android 15 — VANILLA_ICE_CREAM (35)</option>
+        <option value="36">Android 16 — BAKLAVA (36)</option>
+        <option value="31">Android 12 — S (31)</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="output" style="margin-top: 18px;">
+    <span class="label">Runtime check</span>
+    <div id="snippet">if (Build.VERSION.SDK_INT &gt;= Build.VERSION_CODES.TIRAMISU) { /* ... */ }</div>
+    <button class="copy-btn" id="copy" type="button">Copy snippet</button>
+  </div>
+
+  <div style="margin-top: 24px; overflow-x: auto;">
+    <table>
+      <thead>
+        <tr><th>API</th><th>Version</th><th>Codename</th><th>Released</th><th>Code constant</th></tr>
+      </thead>
+      <tbody id="rows">
+        {levels.map(([api, ver, name, year, code]) => (
+          <tr data-text={`${api} ${ver} ${name} ${year} ${code}`.toLowerCase()}>
+            <td><strong>{api}</strong></td>
+            <td>Android {ver}</td>
+            <td>{name}</td>
+            <td>{year}</td>
+            <td class="mono">Build.VERSION_CODES.{code}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
+  <p class="muted" style="font-size: 0.82rem; margin-top: 10px;">
+    Levels above 36 are published in the SDK as previews before their stable release; add them to your table when the API is frozen.
+  </p>
+
+  <script>
+    const q = document.getElementById('q') as HTMLInputElement;
+    const rows = Array.from(document.querySelectorAll<HTMLTableRowElement>('#rows tr'));
+    q.addEventListener('input', () => {
+      const term = q.value.trim().toLowerCase();
+      rows.forEach((r) => { r.style.display = !term || r.dataset.text!.includes(term) ? '' : 'none'; });
+    });
+
+    const target = document.getElementById('target') as HTMLSelectElement;
+    const snippet = document.getElementById('snippet') as HTMLElement;
+    const copy = document.getElementById('copy') as HTMLButtonElement;
+
+    const codes: Record<string, string> = { '31': 'S', '33': 'TIRAMISU', '34': 'UPSIDE_DOWN_CAKE', '35': 'VANILLA_ICE_CREAM', '36': 'BAKLAVA' };
+    const render = () => {
+      snippet.textContent = `if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.${codes[target.value]}) {\n    // API ${target.value} and above\n}`;
+    };
+    target.addEventListener('change', render);
+    render();
+
+    copy.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(snippet.textContent ?? '');
+        copy.textContent = 'Copied ✓';
+      } catch {
+        copy.textContent = 'Select and copy manually';
+      }
+      setTimeout(() => (copy.textContent = 'Copy snippet'), 1600);
+    });
+  </script>
+</ToolPage>

@@ -1,0 +1,209 @@
+---
+import ToolPage from '../../layouts/ToolPage.astro';
+
+const sample = JSON.stringify(
+  {
+    id: 1024,
+    user_name: 'rasel',
+    is_verified: true,
+    score: 91.5,
+    tags: ['android', 'kotlin'],
+    profile: {
+      avatar_url: 'https://example.com/a.png',
+      follower_count: 1200,
+    },
+  },
+  null,
+  2,
+);
+---
+
+<ToolPage
+  slug="json-to-kotlin"
+  intro="Paste a JSON response and get Kotlin data classes with sensible types, nullable fields and @SerialName annotations for keys that are not valid Kotlin identifiers."
+  steps={[
+    'Paste the JSON you received from the API — an object or an array of objects.',
+    'Set the root class name, then choose whether nullable fields become optional with default values.',
+    'Copy the generated classes into your model package and add the kotlinx.serialization plugin if you have not already.',
+  ]}
+  faqs={[
+    { q: 'Does this tool support kotlinx.serialization?', a: 'Yes. It emits @Serializable data classes and adds @SerialName("original_key") whenever a JSON key needs renaming, which is exactly what kotlinx.serialization expects.' },
+    { q: 'Why are some fields nullable?', a: 'Any JSON value that is null, or that is missing across the sample, becomes a nullable type with a default. If you know the API always returns the field, drop the question mark and the default.' },
+    { q: 'What happens with nested objects and arrays?', a: 'Each nested object becomes its own data class and arrays become List<T> of that class. Arrays of primitives map to List<String>, List<Int> and so on.' },
+    { q: 'Is my JSON uploaded anywhere?', a: 'No. The parser runs in your browser with JavaScript — nothing leaves the page.' },
+  ]}
+>
+  <div class="field-grid">
+    <div class="field">
+      <label for="root">Root class name</label>
+      <input id="root" type="text" value="ApiResponse" />
+    </div>
+    <div class="field">
+      <label for="style">Serialization</label>
+      <select id="style">
+        <option value="kotlinx" selected>kotlinx.serialization</option>
+        <option value="gson">Gson (@SerializedName)</option>
+        <option value="none">Plain data classes</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="defaults">Nullable defaults</label>
+      <select id="defaults">
+        <option value="on" selected>Nullable + default null</option>
+        <option value="off">Nullable, required</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="field" style="margin-top: 18px;">
+    <label for="json">JSON input</label>
+    <textarea id="json" spellcheck="false" set:html={sample}></textarea>
+  </div>
+
+  <div style="margin-top: 18px; display: flex; gap: 10px; flex-wrap: wrap;">
+    <button class="btn btn-primary" id="generate" type="button">Generate Kotlin</button>
+    <button class="btn btn-ghost" id="copy" type="button">Copy output</button>
+  </div>
+  <p id="error" style="color: var(--danger); font-family: var(--mono); font-size: 0.85rem;"></p>
+
+  <div class="output" style="margin-top: 12px; max-height: 520px; overflow: auto;">
+    <span class="label">Generated</span>
+    <div id="out" style="font-family: var(--mono); font-size: 0.82rem; white-space: pre;">—</div>
+  </div>
+
+  <script>
+    const jsonEl = document.getElementById('json') as HTMLTextAreaElement;
+    const rootEl = document.getElementById('root') as HTMLInputElement;
+    const styleEl = document.getElementById('style') as HTMLSelectElement;
+    const defaultsEl = document.getElementById('defaults') as HTMLSelectElement;
+    const outEl = document.getElementById('out') as HTMLElement;
+    const errEl = document.getElementById('error') as HTMLElement;
+    const genBtn = document.getElementById('generate') as HTMLButtonElement;
+    const copyBtn = document.getElementById('copy') as HTMLButtonElement;
+
+    const pascal = (s: string) => {
+      const parts = s.replace(/[^a-zA-Z0-9]+/g, ' ').trim().split(/\s+/).filter(Boolean);
+      if (!parts.length) return 'Field';
+      return parts.map((p) => p.charAt(0).toUpperCase() + p.slice(1)).join('');
+    };
+    const camel = (s: string) => {
+      const p = pascal(s);
+      return p.charAt(0).toLowerCase() + p.slice(1);
+    };
+    const validIdent = (s: string) => /^[a-zA-Z_][a-zA-Z0-9_]*$/.test(s);
+    const kw = new Set(['fun','val','var','class','object','when','is','in','if','else','return','package','import','typealias','this','super','null','true','false','interface','data','by','where','try','throw','catch','finally','for','while','do','break','continue','as','typeof','init','get','set','constructor','companion','sealed','open','abstract','override','private','public','internal','protected','out','vararg','lateinit','suspend','inline','operator','infix','const','annotation','enum','expect','actual','external','final','reified']);
+    const escapeStr = (s: string) => s.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+    const numType = (n: number) => Number.isInteger(n)
+      ? (n > 2147483647 || n < -2147483648 ? 'Long' : 'Int')
+      : 'Double';
+
+    const classNames = new Map<string, number>();
+
+    type Opts = { imports: Set<string>; mode: string; nullableDefaults: boolean };
+
+    const typeOf = (value: any, key: string, opts: Opts): string => {
+      if (value === null) return 'Any?';
+      if (Array.isArray(value)) {
+        if (!value.length) return 'List<Any>';
+        return `List<${typeOf(value[0], key, opts)}>`;
+      }
+      if (typeof value === 'object') {
+        let base = pascal(key);
+        if (base.endsWith('s') && base.length > 3) base = base.slice(0, -1);
+        const count = classNames.get(base) ?? 0;
+        classNames.set(base, count + 1);
+        const name = count ? `${base}${count + 1}` : base;
+        classes.push({ name, obj: value, key });
+        return name;
+      }
+      if (typeof value === 'boolean') return 'Boolean';
+      if (typeof value === 'number') return numType(value);
+      return 'String';
+    };
+
+    type ClassDef = { name: string; obj: Record<string, any>; key: string };
+    let classes: ClassDef[] = [];
+
+    const render = (def: ClassDef, opts: Opts): string => {
+      const { mode, nullableDefaults } = opts;
+      const lines: string[] = [];
+      if (mode === 'kotlinx') lines.push('@Serializable');
+      lines.push(`data class ${def.name}(`);
+      const fields: string[] = [];
+      for (const [key, value] of Object.entries(def.obj)) {
+        let type = typeOf(value, key, opts);
+        const nullish = value === null;
+        if (nullish) type = 'String?';
+        const rename = !validIdent(key) || key.includes('_') || kw.has(key);
+        const fieldName = rename ? camel(key) + (kw.has(key) ? 'Value' : '') : key;
+        const annotation = rename && mode === 'kotlinx' ? `    @SerialName("${escapeStr(key)}")\n`
+          : rename && mode === 'gson' ? `    @SerializedName("${escapeStr(key)}")\n` : '';
+        const defaultPart = nullish || (nullableDefaults && type.endsWith('?')) ? ' = null' : '';
+        fields.push(`${annotation}    val ${fieldName}: ${type}${defaultPart}`);
+      }
+      lines.push(fields.join(',\n'));
+      lines.push(')');
+      return lines.join('\n');
+    };
+
+    const renderAll = (opts: Opts): string[] => {
+      const out: string[] = [];
+      for (let i = 0; i < classes.length; i++) out.push(render(classes[i], opts));
+      return out.reverse();
+    };
+
+    const generate = () => {
+      errEl.textContent = '';
+      classes = [];
+      classNames.clear();
+      let parsed: any;
+      try {
+        parsed = JSON.parse(jsonEl.value);
+      } catch (e) {
+        outEl.textContent = '—';
+        errEl.textContent = 'Invalid JSON: ' + (e as Error).message;
+        return;
+      }
+      const mode = styleEl.value;
+      const opts: Opts = { imports: new Set(), mode, nullableDefaults: defaultsEl.value === 'on' };
+      const root = rootEl.value.trim() || 'ApiResponse';
+
+      let blocks: string[] = [];
+      if (Array.isArray(parsed)) {
+        if (!parsed.length || typeof parsed[0] !== 'object' || parsed[0] === null) {
+          outEl.textContent = `typealias ${root} = List<${parsed.length ? numType(parsed[0]) === 'Int' && typeof parsed[0] === 'number' ? 'Int' : 'String' : 'Any'}>`;
+          return;
+        }
+        classes.push({ name: root.replace(/s$/, ''), obj: parsed[0] as Record<string, any>, key: root });
+        blocks = renderAll(opts);
+        blocks.push(`typealias ${root} = List<${root.replace(/s$/, '')}>`);
+      } else if (parsed && typeof parsed === 'object') {
+        classes.push({ name: pascal(root), obj: parsed as Record<string, any>, key: root });
+        blocks = renderAll(opts);
+      } else {
+        outEl.textContent = `typealias ${pascal(root)} = ${typeof parsed === 'number' ? numType(parsed) : typeof parsed === 'string' ? 'String' : 'Boolean'}`;
+        return;
+      }
+
+      const imports: string[] = [];
+      if (mode === 'kotlinx') {
+        imports.push('import kotlinx.serialization.SerialName', 'import kotlinx.serialization.Serializable');
+      }
+      if (mode === 'gson') imports.push('import com.google.gson.annotations.SerializedName');
+
+      outEl.textContent = [imports.join('\n'), blocks.join('\n\n')].filter(Boolean).join('\n\n');
+    };
+
+    genBtn.addEventListener('click', generate);
+    copyBtn.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(outEl.textContent ?? '');
+        copyBtn.textContent = 'Copied ✓';
+      } catch {
+        copyBtn.textContent = 'Copy failed';
+      }
+      setTimeout(() => (copyBtn.textContent = 'Copy output'), 1600);
+    });
+    generate();
+  </script>
+</ToolPage>

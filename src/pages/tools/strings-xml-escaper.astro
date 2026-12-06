@@ -1,0 +1,106 @@
+---
+import ToolPage from '../../layouts/ToolPage.astro';
+---
+
+<ToolPage
+  slug="strings-xml-escaper"
+  intro="Escape text the way Android string resources actually require. Paste a string, get the exact escaped value and a ready-to-paste XML element."
+  steps={[
+    'Paste the text you want to put in <code>res/values/strings.xml</code>.',
+    'Choose whether you need a full XML element or only the escaped value.',
+    'Copy the output — apostrophes and quotes are backslash-escaped, and XML entities are applied in the right order.',
+  ]}
+  faqs={[
+    { q: 'Why does my strings.xml build fail on an apostrophe?', a: "A raw apostrophe is legal XML but Android's aapt treats it as a quote delimiter. Escape it as \\' or wrap the whole string in double quotes. Percent signs also need escaping as %% when a string is marked as formatted." },
+    { q: 'Do I need to escape &amp; and < in strings.xml?', a: 'Yes. XML itself requires &amp; for ampersands and &lt; for a less-than sign, otherwise the resource file fails to parse. Android-specific escaping (\\\' and \\") is applied on top of that.' },
+    { q: 'How do I put a placeholder in a string?', a: 'Use positional format specifiers such as %1$s and %2$d, then call getString(R.string.greeting, name, count). Positional arguments keep translations from reordering values incorrectly.' },
+    { q: 'How do I escape an @ or ? at the start of a string?', a: 'A leading @ means "resource reference" and a leading ? means "theme attribute". Escape them as \\@ and \\? or the resource compiler will try to resolve them as references.' },
+  ]}
+>
+  <div class="field-grid">
+    <div class="field">
+      <label for="input">Your text</label>
+      <textarea id="input" spellcheck="false">Don't forget: 50% off — "limited" time</textarea>
+    </div>
+  </div>
+
+  <div class="field-grid" style="margin-top: 18px;">
+    <div class="field">
+      <label for="name">String resource name</label>
+      <input id="name" type="text" value="promo_message" />
+    </div>
+    <div class="field">
+      <label for="formatted">Formatted string?</label>
+      <select id="formatted">
+        <option value="no" selected>No — escape % as %</option>
+        <option value="yes">Yes — escape % as %% (has arguments)</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="output" style="margin-top: 18px;">
+    <span class="label">Escaped value</span>
+    <div id="escaped">—</div>
+  </div>
+
+  <div class="output" style="margin-top: 12px;">
+    <span class="label">strings.xml element</span>
+    <div id="xml">—</div>
+    <button class="copy-btn" id="copy" type="button">Copy XML</button>
+  </div>
+
+  <div class="prose" style="margin-top: 26px;">
+    <h2>Escaping rules applied here</h2>
+    <ul>
+      <li><code>&amp;</code> becomes <code>&amp;amp;</code> and <code>&lt;</code> becomes <code>&amp;lt;</code> — plain XML escaping first.</li>
+      <li><code>'</code> becomes <code>\\'</code> and <code>"</code> becomes <code>\\"</code>, which is what aapt expects.</li>
+      <li>A leading <code>@</code> or <code>?</code> is escaped so it is not treated as a resource or theme reference.</li>
+      <li>Percent signs become <code>%%</code> when the string declares format arguments.</li>
+    </ul>
+  </div>
+
+  <script>
+    const input = document.getElementById('input') as HTMLTextAreaElement;
+    const nameEl = document.getElementById('name') as HTMLInputElement;
+    const formatted = document.getElementById('formatted') as HTMLSelectElement;
+    const escapedEl = document.getElementById('escaped') as HTMLElement;
+    const xmlEl = document.getElementById('xml') as HTMLElement;
+    const copyBtn = document.getElementById('copy') as HTMLButtonElement;
+
+    const escape = (raw: string, isFormatted: boolean): string => {
+      let s = raw;
+      // XML entities first
+      s = s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      // Android escapes
+      s = s.replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/"/g, '\\"');
+      if (isFormatted) s = s.replace(/%/g, '%%');
+      // Leading @ or ? is a reference
+      s = s.replace(/^@/, '\\@').replace(/^\?/, '\\?');
+      return s;
+    };
+
+    const run = () => {
+      const value = escape(input.value, formatted.value === 'yes');
+      escapedEl.textContent = value || '—';
+      const name = (nameEl.value.trim() || 'my_string').replace(/[^a-zA-Z0-9_]/g, '_').toLowerCase();
+      xmlEl.textContent = value ? `<string name="${name}">${value}</string>` : '—';
+    };
+
+    [input, nameEl].forEach((el) => el.addEventListener('input', run));
+    formatted.addEventListener('change', run);
+
+    copyBtn.addEventListener('click', async () => {
+      const name = (nameEl.value.trim() || 'my_string').replace(/[^a-zA-Z0-9_]/g, '_').toLowerCase();
+      const text = `<string name="${name}">${escape(input.value, formatted.value === 'yes')}</string>`;
+      try {
+        await navigator.clipboard.writeText(text);
+        copyBtn.textContent = 'Copied ✓';
+      } catch {
+        copyBtn.textContent = 'Copy failed';
+      }
+      setTimeout(() => (copyBtn.textContent = 'Copy XML'), 1600);
+    });
+
+    run();
+  </script>
+</ToolPage>

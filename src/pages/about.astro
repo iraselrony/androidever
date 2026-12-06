@@ -1,0 +1,51 @@
+---
+import Base from '../layouts/Base.astro';
+---
+
+<Base
+  title="About androidever — who builds these Android tools"
+  description="androidever is a small collection of free, browser-based Android utilities for developers, designers and power users. No accounts, no uploads, no tracking of what you paste."
+>
+  <div class="wrap page-head">
+    <nav class="breadcrumb" aria-label="Breadcrumb"><a href="/">Home</a> <span>/</span> <span>About</span></nav>
+    <h1>About androidever</h1>
+    <p class="lede">Small tools for the repetitive parts of Android work — the conversions, command lines and character limits that should take seconds, not a browser tab hunt.</p>
+  </div>
+
+  <div class="narrow prose">
+    <h2>Why these tools exist</h2>
+    <p>
+      Android development is full of small, exact conversions. A designer hands over a spec in dp,
+      the device reports 420 dpi, the QA build needs a logcat filtered to one tag, and the store
+      listing has to fit 80 characters. Each of those has a correct answer, and none of them deserve
+      a three-minute search.
+    </p>
+    <p>
+      androidever collects those answers in one place. Every utility is a single page that loads
+      instantly, works on a phone and runs entirely in the browser.
+    </p>
+
+    <h2>What we do not do</h2>
+    <ul>
+      <li>We do not ask you to create an account or install anything.</li>
+      <li>We do not upload your JSON, strings.xml or app copy to a server.</li>
+      <li>We do not sell results, gate features behind a plan or watermark outputs.</li>
+      <li>We do not pretend a command is safe when it can brick a device — flashing tools carry warnings on purpose.</li>
+    </ul>
+
+    <h2>How the tools are built</h2>
+    <p>
+      The site is a static build. Each page ships its own small script, so the converters keep
+      working even if the network drops after load. Formulas follow the official Android density
+      rules and the documented Play Console limits, and the source for every calculation is visible
+      in your browser's developer tools.
+    </p>
+
+    <h2>Corrections</h2>
+    <p>
+      If a calculation is wrong or an Android version is missing from the API table, tell us and it
+      gets fixed. Exact, correct reference data is the entire point of the site.
+    </p>
+    <p><a class="btn btn-ghost" href="/contact/">Send a correction →</a></p>
+  </div>
+</Base>

@@ -1,0 +1,44 @@
+---
+import Base from '../layouts/Base.astro';
+---
+
+<Base
+  title="Privacy — androidever"
+  description="androidever runs every tool in your browser. This page explains what is and is not collected."
+>
+  <div class="wrap page-head">
+    <nav class="breadcrumb" aria-label="Breadcrumb"><a href="/">Home</a> <span>/</span> <span>Privacy</span></nav>
+    <h1>Privacy</h1>
+    <p class="lede">Short version: the tools run on your device, and nothing you paste is sent to us.</p>
+  </div>
+
+  <div class="narrow prose">
+    <h2>Data you enter into the tools</h2>
+    <p>
+      Conversions, JSON pasted into the Kotlin generator and text entered into the string escaper are
+      processed by JavaScript in your browser. They are not transmitted, logged or stored on a server.
+      Closing the tab discards them.
+    </p>
+
+    <h2>Analytics</h2>
+    <p>
+      We use privacy-respecting analytics to count page views and understand which tools are useful.
+      This records the page visited, an approximate country and a coarse device type. It does not
+      record the text you enter into a tool, and it is not used to build advertising profiles.
+    </p>
+
+    <h2>Advertising</h2>
+    <p>
+      Some pages may show display advertising. Ad providers set their own cookies and are governed by
+      their own privacy policies. Where required, a consent prompt appears before any advertising
+      cookie is set.
+    </p>
+
+    <h2>Contact</h2>
+    <p>Questions about this policy: <a href="mailto:hello@androidever.com">hello@androidever.com</a>.</p>
+
+    <h2>Changes</h2>
+    <p>If this policy changes materially, the date at the bottom of this page changes with it.</p>
+    <p class="muted" style="font-size: 0.85rem;">Last updated: 6 December 2026</p>
+  </div>
+</Base>

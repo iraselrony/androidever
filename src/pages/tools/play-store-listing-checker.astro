@@ -1,0 +1,90 @@
+---
+import ToolPage from '../../layouts/ToolPage.astro';
+---
+
+<ToolPage
+  slug="play-store-listing-checker"
+  intro="Google Play has hard character limits and they are easy to blow past in a spreadsheet. Paste your listing copy and see exactly how much room is left."
+  steps={[
+    'Paste your app title, short description and full description into the three fields.',
+    'Watch the counters turn amber as you approach the limit and red once you pass it.',
+    'Fix the flagged field before uploading — the Play Console truncates rather than warns.',
+  ]}
+  faqs={[
+    { q: 'What are the Google Play character limits?', a: 'App name: 30 characters. Short description: 80 characters. Full description: 4000 characters. Promotional text: 80 characters. These limits count spaces and apply to every locale separately.' },
+    { q: 'Do the limits count by character or by byte?', a: 'The Play Console counts UTF-16 code units, so emoji can count double. Keep a safety margin of a few characters when a listing is localised.' },
+    { q: 'Does the full description affect ranking?', a: 'Google Play indexes the app title, developer name and parts of the description, but keyword stuffing hurts conversion more than it helps ranking. Write for the person deciding whether to install.' },
+    { q: 'Can I change the listing at any time?', a: 'Yes, most listing text updates publish within a few hours after review. Screenshots, title and icon changes may go through a longer review.' },
+  ]}
+>
+  <div class="field-grid">
+    <div class="field">
+      <label for="title">App title <span class="muted">(30 max)</span></label>
+      <input id="title" type="text" value="Trackly — Habit Tracker" maxlength="200" />
+      <span class="hint"><span id="titleCount">0</span> / 30</span>
+    </div>
+    <div class="field">
+      <label for="short">Short description <span class="muted">(80 max)</span></label>
+      <textarea id="short" style="min-height: 84px;" maxlength="400">Build habits that stick with streaks, reminders and weekly insights.</textarea>
+      <span class="hint"><span id="shortCount">0</span> / 80</span>
+    </div>
+  </div>
+
+  <div class="field" style="margin-top: 18px;">
+    <label for="full">Full description <span class="muted">(4000 max)</span></label>
+    <textarea id="full" style="min-height: 190px;" maxlength="8000">Trackly helps you build habits that actually stick.
+
+• Create habits with flexible daily or weekly goals
+• Streaks that survive a missed day
+• Gentle reminders at the times you choose
+• Weekly insights so you can see patterns
+• Full offline support — your data stays on your device
+
+No account required. No ads. Just the habits you care about.</textarea>
+    <span class="hint"><span id="fullCount">0</span> / 4000</span>
+  </div>
+
+  <div class="output" style="margin-top: 18px;">
+    <span class="label">Status</span>
+    <div id="status">—</div>
+  </div>
+
+  <script>
+    const fields = [
+      { id: 'title', limit: 30, count: 'titleCount' },
+      { id: 'short', limit: 80, count: 'shortCount' },
+      { id: 'full', limit: 4000, count: 'fullCount' },
+    ] as const;
+
+    const status = document.getElementById('status') as HTMLElement;
+
+    const render = () => {
+      let problems: string[] = [];
+      fields.forEach((f) => {
+        const el = document.getElementById(f.id) as HTMLInputElement | HTMLTextAreaElement;
+        const counter = document.getElementById(f.count) as HTMLElement;
+        const len = el.value.length;
+        counter.textContent = String(len);
+        const parent = el.closest('.field') as HTMLElement;
+        const hint = parent.querySelector('.hint') as HTMLElement;
+        if (len > f.limit) {
+          hint.style.color = 'var(--danger)';
+          problems.push(`${f.id === 'title' ? 'Title' : f.id === 'short' ? 'Short description' : 'Full description'} is ${len - f.limit} over the limit`);
+        } else if (len > f.limit * 0.92) {
+          hint.style.color = 'var(--warn)';
+        } else {
+          hint.style.color = '';
+        }
+      });
+      status.innerHTML = problems.length
+        ? `<span style="color: var(--danger)">${problems.join('<br>')}</span>`
+        : `<span style="color: var(--accent)">All three fields fit within Google Play limits.</span>`;
+    };
+
+    fields.forEach((f) => {
+      const el = document.getElementById(f.id) as HTMLInputElement | HTMLTextAreaElement;
+      el.addEventListener('input', render);
+    });
+    render();
+  </script>
+</ToolPage>

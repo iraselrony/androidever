@@ -1,0 +1,93 @@
+---
+import ToolPage from '../../layouts/ToolPage.astro';
+---
+
+<ToolPage
+  slug="dp-px-converter"
+  intro="Convert dp to px, sp to px and back again using Android's real density formula. Pick a density bucket or type the exact DPI of the device you are targeting."
+  steps={[
+    'Choose the device density bucket, or select <strong>Custom DPI</strong> and enter the density reported by <code>adb shell wm density</code>.',
+    'Type a value into either the dp or the px field — the other side updates as you type.',
+    'Toggle between dp and sp when you are converting text sizes, then copy the result into your layout or design spec.',
+  ]}
+  faqs={[
+    { q: 'What is the difference between dp and px in Android?', a: 'dp (density-independent pixel) is an abstract unit that stays physically consistent across screens. px is a raw hardware pixel. Android scales dp by the density factor of the device: px = dp × (dpi / 160).' },
+    { q: 'How do I convert dp to px for xxhdpi?', a: 'xxhdpi has a density of 480 dpi, so the scale factor is 3. Multiply dp by 3 to get pixels. For example 16dp = 48px on an xxhdpi screen.' },
+    { q: 'Is sp the same as dp?', a: 'sp behaves like dp for layout sizing but is additionally scaled by the user\'s font-size preference, so text respects accessibility settings. Convert sp with the same density maths, then expect the system to apply the font scale on top.' },
+    { q: 'Where do I find the density of a connected device?', a: 'Run adb shell wm density. It prints the physical density and any override. You can also read DisplayMetrics.densityDpi at runtime.' },
+  ]}
+>
+  <div class="field-grid">
+    <div class="field">
+      <label for="density">Density</label>
+      <select id="density">
+        <option value="120">ldpi — 120 dpi</option>
+        <option value="160">mdpi — 160 dpi (baseline)</option>
+        <option value="240">hdpi — 240 dpi</option>
+        <option value="320" selected>xhdpi — 320 dpi</option>
+        <option value="480">xxhdpi — 480 dpi</option>
+        <option value="640">xxxhdpi — 640 dpi</option>
+        <option value="custom">Custom DPI…</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="custom">Custom DPI</label>
+      <input id="custom" type="number" min="60" max="1200" value="420" step="10" disabled />
+      <span class="hint">Used when Density is set to Custom.</span>
+    </div>
+  </div>
+
+  <div class="field-grid" style="margin-top: 20px;">
+    <div class="field">
+      <label for="dp">dp / sp</label>
+      <input id="dp" type="number" value="16" step="any" inputmode="decimal" />
+    </div>
+    <div class="field">
+      <label for="px">px</label>
+      <input id="px" type="number" value="48" step="any" inputmode="decimal" />
+    </div>
+  </div>
+
+  <div class="output">
+    <span class="label">Result</span>
+    <div id="result">16dp = <strong>48px</strong> at 320 dpi</div>
+    <div id="scale" class="muted" style="margin-top: 6px;">Scale factor 2× · density bucket xhdpi</div>
+  </div>
+
+  <script>
+    const densitySelect = document.getElementById('density') as HTMLSelectElement;
+    const customInput = document.getElementById('custom') as HTMLInputElement;
+    const dpInput = document.getElementById('dp') as HTMLInputElement;
+    const pxInput = document.getElementById('px') as HTMLInputElement;
+    const result = document.getElementById('result') as HTMLElement;
+    const scale = document.getElementById('scale') as HTMLElement;
+
+    const buckets: Record<number, string> = { 120: 'ldpi', 160: 'mdpi', 213: 'tvdpi', 240: 'hdpi', 320: 'xhdpi', 480: 'xxhdpi', 640: 'xxxhdpi' };
+
+    const getDpi = () => densitySelect.value === 'custom' ? Number(customInput.value) || 160 : Number(densitySelect.value);
+
+    const render = (source: 'dp' | 'px') => {
+      const dpi = getDpi();
+      const factor = dpi / 160;
+      if (source === 'dp') {
+        const dp = Number(dpInput.value) || 0;
+        pxInput.value = String(Number((dp * factor).toFixed(3)));
+        result.innerHTML = `${dp}dp = <strong>${(dp * factor).toFixed(2)}px</strong> at ${dpi} dpi`;
+      } else {
+        const px = Number(pxInput.value) || 0;
+        dpInput.value = String(Number((px / factor).toFixed(3)));
+        result.innerHTML = `${px}px = <strong>${(px / factor).toFixed(2)}dp</strong> at ${dpi} dpi`;
+      }
+      scale.textContent = `Scale factor ${factor.toFixed(3)}× · ${buckets[dpi] ? buckets[dpi] + ' bucket' : 'custom density'}`;
+    };
+
+    densitySelect.addEventListener('change', () => {
+      customInput.disabled = densitySelect.value !== 'custom';
+      render('dp');
+    });
+    customInput.addEventListener('input', () => render('dp'));
+    dpInput.addEventListener('input', () => render('dp'));
+    pxInput.addEventListener('input', () => render('px'));
+    render('dp');
+  </script>
+</ToolPage>

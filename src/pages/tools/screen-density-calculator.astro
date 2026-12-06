@@ -1,0 +1,89 @@
+---
+import ToolPage from '../../layouts/ToolPage.astro';
+---
+
+<ToolPage
+  slug="screen-density-calculator"
+  intro="Enter a resolution and the physical diagonal to get the DPI, Android density bucket, scale factor and usable dp width — the numbers you need before drawing a layout for an unfamiliar device."
+  steps={[
+    'Paste the resolution from the device spec sheet or <code>adb shell wm size</code>.',
+    'Add the diagonal in inches and optionally the status/navigation bar height in dp.',
+    'Read the density bucket and the dp width, then use the dp converter to translate any Figma measurement.',
+  ]}
+  faqs={[
+    { q: 'How is screen DPI calculated?', a: 'DPI = √(width² + height²) ÷ diagonal inches. A 1080 × 2400 panel with a 6.4-inch diagonal works out at about 419 ppi, which Android treats as a 420 dpi xxhdpi-class device.' },
+    { q: 'Which density bucket does my phone use?', a: 'Android rounds physical DPI to the nearest bucket: 120 ldpi, 160 mdpi, 240 hdpi, 320 xhdpi, 480 xxhdpi and 640 xxxhdpi. Devices often ship a slight override — check with adb shell wm density.' },
+    { q: 'Why does the dp width matter?', a: 'Layouts are measured in dp, not pixels. A 1080px-wide screen at 420 dpi is only about 411dp wide, which is why many phones sit in the 360–430dp range and tablets go above 600dp.' },
+    { q: 'What is the smallest width (sw) qualifier?', a: 'swXXXdp is the shortest edge of the available window in dp. Resource folders like values-sw600dp target tablets; the calculator shows the raw dp width, from which sw is derived by subtracting system bars.' },
+  ]}
+>
+  <div class="field-grid">
+    <div class="field">
+      <label for="w">Width (px)</label>
+      <input id="w" type="number" value="1080" min="1" inputmode="numeric" />
+    </div>
+    <div class="field">
+      <label for="h">Height (px)</label>
+      <input id="h" type="number" value="2400" min="1" inputmode="numeric" />
+    </div>
+    <div class="field">
+      <label for="diag">Diagonal (inches)</label>
+      <input id="diag" type="number" value="6.4" step="0.01" min="1" inputmode="decimal" />
+    </div>
+  </div>
+
+  <div class="output">
+    <span class="label">Results</span>
+    <table style="margin-top: 4px;">
+      <tbody>
+        <tr><td>Physical DPI / PPI</td><td id="ppi"><strong>—</strong></td></tr>
+        <tr><td>Android density bucket</td><td id="bucket">—</td></tr>
+        <tr><td>Density scale factor</td><td id="factor">—</td></tr>
+        <tr><td>Screen size in dp</td><td id="dpsize">—</td></tr>
+        <tr><td>Shortest edge</td><td id="sw">—</td></tr>
+        <tr><td>Aspect ratio</td><td id="ratio">—</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <script>
+    const w = document.getElementById('w') as HTMLInputElement;
+    const h = document.getElementById('h') as HTMLInputElement;
+    const diag = document.getElementById('diag') as HTMLInputElement;
+    const out = {
+      ppi: document.getElementById('ppi')!,
+      bucket: document.getElementById('bucket')!,
+      factor: document.getElementById('factor')!,
+      dpsize: document.getElementById('dpsize')!,
+      sw: document.getElementById('sw')!,
+      ratio: document.getElementById('ratio')!,
+    };
+
+    const buckets: [number, string][] = [[120, 'ldpi'], [160, 'mdpi'], [213, 'tvdpi'], [240, 'hdpi'], [320, 'xhdpi'], [480, 'xxhdpi'], [640, 'xxxhdpi']];
+    const nearest = (ppi: number) => buckets.reduce((best, b) => Math.abs(b[0] - ppi) < Math.abs(best[0] - ppi) ? b : best, buckets[0]);
+
+    const gcd = (a: number, b: number): number => b ? gcd(b, a % b) : a;
+
+    const run = () => {
+      const W = Number(w.value) || 0;
+      const H = Number(h.value) || 0;
+      const D = Number(diag.value) || 0;
+      if (!W || !H || !D) return;
+      const ppi = Math.sqrt(W * W + H * H) / D;
+      const bucket = nearest(ppi);
+      const factor = bucket[0] / 160;
+      const dpW = W / factor;
+      const dpH = H / factor;
+      out.ppi.innerHTML = `<strong>${ppi.toFixed(1)} dpi</strong>`;
+      out.bucket.textContent = `${bucket[1]} (nominal ${bucket[0]} dpi)`;
+      out.factor.textContent = `${factor.toFixed(3)}×`;
+      out.dpsize.innerHTML = `<strong>${dpW.toFixed(0)} × ${dpH.toFixed(0)} dp</strong>`;
+      out.sw.textContent = `${Math.min(dpW, dpH).toFixed(0)} dp (≈ sw${Math.min(dpW, dpH).toFixed(0)}dp)`;
+      const d = gcd(W, H);
+      out.ratio.textContent = `${W / d}:${H / d} (${(H / W).toFixed(2)}:1)`;
+    };
+
+    [w, h, diag].forEach((el) => el.addEventListener('input', run));
+    run();
+  </script>
+</ToolPage>

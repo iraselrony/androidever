@@ -1,0 +1,187 @@
+---
+import ToolPage from '../../layouts/ToolPage.astro';
+---
+
+<ToolPage
+  slug="adb-command-builder"
+  intro="Pick an action, fill in the blanks and copy a correct adb command. No more half-remembered flags or quoting mistakes at 1am."
+  steps={[
+    'Select the action you want to perform from the dropdown.',
+    'Fill in the fields that appear — file paths, package names, tags or ports.',
+    'Check the warning line, then copy the command into your terminal with the device connected and USB debugging enabled.',
+  ]}
+  faqs={[
+    { q: 'Why does adb say "no devices found"?', a: 'The phone is not authorised. Enable Developer options → USB debugging, reconnect the cable, then accept the RSA fingerprint prompt on the device. Run adb kill-server followed by adb devices if the dialog never appeared.' },
+    { q: 'What is the difference between adb install and install-multiple?', a: 'A single APK uses adb install. Split APKs (base.apk plus config splits produced by Android App Bundle tooling) must all be passed to a single adb install-multiple command, otherwise the app installs incompletely.' },
+    { q: 'How do I filter logcat to one tag?', a: 'Use adb logcat -s YourTag:V to show only that tag at verbose level. Add *:S at the end to silence everything else when you need a clean stream.' },
+    { q: 'How do I take a screenshot from the command line?', a: 'adb exec-out screencap -p > screen.png writes the PNG straight to your machine on modern adb. The older method pushes to /sdcard and pulls it back, which is slower and leaves files on the device.' },
+  ]}
+>
+  <div class="field-grid">
+    <div class="field">
+      <label for="action">Action</label>
+      <select id="action">
+        <option value="install">Install an APK</option>
+        <option value="installMulti">Install split APKs</option>
+        <option value="uninstall">Uninstall a package</option>
+        <option value="launch">Launch an activity</option>
+        <option value="clear">Clear app data</option>
+        <option value="logcat">Stream logcat for a tag</option>
+        <option value="screenshot">Take a screenshot</option>
+        <option value="record">Record the screen</option>
+        <option value="push">Push a file to the device</option>
+        <option value="pull">Pull a file from the device</option>
+        <option value="reverse">Reverse a port (adb reverse)</option>
+        <option value="grant">Grant a runtime permission</option>
+        <option value="density">Read or override screen density</option>
+        <option value="devices">List connected devices</option>
+      </select>
+    </div>
+  </div>
+
+  <div id="fields" class="field-grid" style="margin-top: 18px;"></div>
+
+  <div class="output" style="margin-top: 18px;">
+    <span class="label">Command</span>
+    <div id="cmd" style="white-space: pre-wrap; word-break: break-all;">—</div>
+    <button class="copy-btn" id="copy" type="button">Copy command</button>
+  </div>
+  <p id="note" class="note" style="margin-top: 16px;"></p>
+
+  <script>
+    type FieldDef = { key: string; label: string; placeholder: string; value?: string };
+    type ActionDef = { fields: FieldDef[]; build: (v: Record<string, string>) => string; note?: string };
+
+    const shell = (s: string) => `adb shell ${s}`;
+    const q = (s: string) => s.includes(' ') ? `"${s}"` : s;
+
+    const actions: Record<string, ActionDef> = {
+      install: {
+        fields: [{ key: 'apk', label: 'APK path', placeholder: 'app-debug.apk', value: 'app-debug.apk' }],
+        build: (v) => `adb install -r ${q(v.apk || 'app-debug.apk')}`,
+        note: 'Use -d to allow a downgrade and -g to grant all runtime permissions at install time.',
+      },
+      installMulti: {
+        fields: [{ key: 'parts', label: 'Split APK paths (space separated)', placeholder: 'base.apk config.arm64_v8a.apk config.xxhdpi.apk', value: 'base.apk config.arm64_v8a.apk' }],
+        build: (v) => `adb install-multiple -r ${v.parts}`,
+        note: 'Every split of the same app must be installed in one command.',
+      },
+      uninstall: {
+        fields: [{ key: 'pkg', label: 'Package name', placeholder: 'com.example.app', value: 'com.example.app' }],
+        build: (v) => `adb uninstall ${v.pkg}`,
+        note: 'Add -k to keep app data and cache directories on the device.',
+      },
+      launch: {
+        fields: [
+          { key: 'pkg', label: 'Package name', placeholder: 'com.example.app', value: 'com.example.app' },
+          { key: 'activity', label: 'Activity (optional)', placeholder: '.MainActivity', value: '.MainActivity' },
+        ],
+        build: (v) => `${shell('am start -n')} ${v.pkg}/${v.activity || '.MainActivity'}`,
+        note: 'Leave the activity as .MainActivity for the default launcher entry point.',
+      },
+      clear: {
+        fields: [{ key: 'pkg', label: 'Package name', placeholder: 'com.example.app', value: 'com.example.app' }],
+        build: (v) => shell(`pm clear ${v.pkg}`),
+        note: 'This wipes the app sandbox — useful before testing a first-run flow.',
+      },
+      logcat: {
+        fields: [{ key: 'tag', label: 'Log tag', placeholder: 'MyApp', value: 'MyApp' }],
+        build: (v) => `adb logcat -s ${v.tag}:V *:S`,
+        note: 'Ctrl+C stops the stream. Add -c first to clear the existing buffer.',
+      },
+      screenshot: {
+        fields: [{ key: 'file', label: 'Output file', placeholder: 'screen.png', value: 'screen.png' }],
+        build: (v) => `adb exec-out screencap -p > ${v.file}`,
+        note: 'On Windows PowerShell use: adb exec-out screencap -p > screen.png without extra quoting issues.',
+      },
+      record: {
+        fields: [
+          { key: 'file', label: 'Remote file', placeholder: '/sdcard/demo.mp4', value: '/sdcard/demo.mp4' },
+          { key: 'time', label: 'Duration (seconds)', placeholder: '30', value: '30' },
+        ],
+        build: (v) => `${shell(`screenrecord --time-limit ${v.time} ${v.file}`)} && adb pull ${v.file}`,
+        note: 'Android caps screen recording at 180 seconds per file.',
+      },
+      push: {
+        fields: [
+          { key: 'local', label: 'Local file', placeholder: './config.json', value: './config.json' },
+          { key: 'remote', label: 'Device path', placeholder: '/sdcard/Download/', value: '/sdcard/Download/' },
+        ],
+        build: (v) => `adb push ${q(v.local)} ${v.remote}`,
+        note: 'Use adb push with -a to preserve file timestamps.',
+      },
+      pull: {
+        fields: [
+          { key: 'remote', label: 'Device path', placeholder: '/sdcard/Download/log.txt', value: '/sdcard/Download/log.txt' },
+          { key: 'local', label: 'Local destination', placeholder: './', value: './' },
+        ],
+        build: (v) => `adb pull ${v.remote} ${v.local}`,
+      },
+      reverse: {
+        fields: [{ key: 'port', label: 'Port', placeholder: '8081', value: '8081' }],
+        build: (v) => `adb reverse tcp:${v.port} tcp:${v.port}`,
+        note: 'Lets the device reach a server on your machine at localhost:<port> — handy for React Native Metro.',
+      },
+      grant: {
+        fields: [
+          { key: 'pkg', label: 'Package name', placeholder: 'com.example.app', value: 'com.example.app' },
+          { key: 'perm', label: 'Permission', placeholder: 'android.permission.CAMERA', value: 'android.permission.CAMERA' },
+        ],
+        build: (v) => shell(`pm grant ${v.pkg} ${v.perm}`),
+        note: 'The permission must be declared in the manifest and be a runtime (dangerous) permission.',
+      },
+      density: {
+        fields: [{ key: 'dpi', label: 'Density override (blank to read)', placeholder: '420', value: '' }],
+        build: (v) => v.dpi ? shell(`wm density ${v.dpi}`) : shell('wm density'),
+        note: 'Reset with adb shell wm density reset when you finish testing.',
+      },
+      devices: {
+        fields: [],
+        build: () => 'adb devices -l',
+        note: 'If the list is empty, the cable, the USB mode or the RSA authorisation is the problem.',
+      },
+    };
+
+    const actionEl = document.getElementById('action') as HTMLSelectElement;
+    const fieldsEl = document.getElementById('fields') as HTMLElement;
+    const cmdEl = document.getElementById('cmd') as HTMLElement;
+    const noteEl = document.getElementById('note') as HTMLElement;
+    const copyBtn = document.getElementById('copy') as HTMLButtonElement;
+
+    let values: Record<string, string> = {};
+
+    const render = () => {
+      const def = actions[actionEl.value];
+      values = {};
+      fieldsEl.innerHTML = '';
+      def.fields.forEach((f) => {
+        values[f.key] = f.value ?? '';
+        const wrap = document.createElement('div');
+        wrap.className = 'field';
+        const id = `f-${f.key}`;
+        wrap.innerHTML = `<label for="${id}">${f.label}</label><input id="${id}" type="text" placeholder="${f.placeholder}" />`;
+        const input = wrap.querySelector('input') as HTMLInputElement;
+        input.value = f.value ?? '';
+        input.addEventListener('input', () => { values[f.key] = input.value; update(); });
+        fieldsEl.appendChild(wrap);
+      });
+      noteEl.textContent = def.note ?? '';
+      update();
+    };
+
+    const update = () => { cmdEl.textContent = actions[actionEl.value].build(values); };
+
+    copyBtn.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(cmdEl.textContent ?? '');
+        copyBtn.textContent = 'Copied ✓';
+      } catch {
+        copyBtn.textContent = 'Select and copy manually';
+      }
+      setTimeout(() => (copyBtn.textContent = 'Copy command'), 1600);
+    });
+
+    actionEl.addEventListener('change', render);
+    render();
+  </script>
+</ToolPage>

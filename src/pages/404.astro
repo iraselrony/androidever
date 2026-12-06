@@ -1,0 +1,17 @@
+---
+import Base from '../layouts/Base.astro';
+import { tools } from '../data/tools';
+---
+
+<Base title="Page not found — androidever" description="That page does not exist. Browse the Android tools instead." noindex>
+  <div class="wrap page-head">
+    <h1>404 — nothing here</h1>
+    <p class="lede">That URL does not match a tool. One of these probably does.</p>
+  </div>
+  <div class="wrap">
+    <div class="related">
+      {tools.map((t) => <a href={`/tools/${t.slug}/`}>{t.name}</a>)}
+    </div>
+    <p style="margin-top: 30px;"><a class="btn btn-primary" href="/tools/">See all tools →</a></p>
+  </div>
+</Base>

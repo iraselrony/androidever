@@ -1,0 +1,166 @@
+---
+import ToolPage from '../../layouts/ToolPage.astro';
+---
+
+<ToolPage
+  slug="color-to-android-xml"
+  intro="Paste a hex colour and get the Android resource entry, Jetpack Compose value, ARGB breakdown, HSL and the contrast ratio against white and black text."
+  steps={[
+    'Paste a hex colour with or without the # — 3, 6 or 8 digits are accepted.',
+    'Copy the colors.xml line for XML themes or the Color(0xFF…) value for Compose.',
+    'Check the contrast ratio before using the colour behind text; 4.5:1 is the WCAG AA threshold for body copy.',
+  ]}
+  faqs={[
+    { q: 'Why do Android colours have eight digits?', a: 'Android colours are ARGB: two hex digits for alpha followed by red, green and blue. 0xFF3DDC84 is fully opaque Android green. Compose uses the same order in Color(0xFF3DDC84).' },
+    { q: 'What contrast ratio should I target?', a: 'WCAG AA requires 4.5:1 for normal text and 3:1 for text larger than 18pt. Anything under 3:1 is unreadable for many users outdoors or with low vision.' },
+    { q: 'How do I add a colour to colors.xml?', a: 'Declare it as <color name="brand_green">#FF3DDC84</color> inside res/values/colors.xml. Referencing @color/brand_green then works from layouts, themes and drawables.' },
+    { q: 'What is the Material tonal palette?', a: 'Material 3 generates tones from 0 (black) to 100 (white) for each key colour. Picking the nearest tone keeps your brand colour consistent with generated Material themes.' },
+  ]}
+>
+  <div class="field-grid">
+    <div class="field">
+      <label for="hex">Hex colour</label>
+      <input id="hex" type="text" value="#3DDC84" spellcheck="false" />
+    </div>
+    <div class="field">
+      <label for="name">Resource name</label>
+      <input id="name" type="text" value="brand_green" />
+    </div>
+    <div class="field">
+      <label for="picker">Or pick</label>
+      <input id="picker" type="color" value="#3ddc84" style="height: 44px; padding: 4px;" />
+    </div>
+  </div>
+
+  <div style="margin-top: 18px; display: flex; align-items: center; gap: 16px; flex-wrap: wrap;">
+    <div id="swatch" style="width: 96px; height: 96px; border-radius: 16px; border: 1px solid var(--line-strong); background: #3ddc84;"></div>
+    <div id="summary" class="mono" style="font-size: 0.9rem;">—</div>
+  </div>
+
+  <div class="output" style="margin-top: 18px;">
+    <span class="label">colors.xml</span>
+    <div id="xmlCode">—</div>
+    <button class="copy-btn" data-copy="xml" type="button">Copy XML</button>
+  </div>
+
+  <div class="output" style="margin-top: 12px;">
+    <span class="label">Jetpack Compose</span>
+    <div id="composeCode">—</div>
+    <button class="copy-btn" data-copy="compose" type="button">Copy Compose</button>
+  </div>
+
+  <div style="margin-top: 24px; overflow-x: auto;">
+    <table>
+      <tbody>
+        <tr><td>HEX</td><td id="rHex" class="mono">—</td></tr>
+        <tr><td>ARGB</td><td id="rArgb" class="mono">—</td></tr>
+        <tr><td>RGB</td><td id="rRgb" class="mono">—</td></tr>
+        <tr><td>HSL</td><td id="rHsl" class="mono">—</td></tr>
+        <tr><td>Contrast vs white</td><td id="rWhite">—</td></tr>
+        <tr><td>Contrast vs black</td><td id="rBlack">—</td></tr>
+        <tr><td>Nearest Material tone</td><td id="rTone">—</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <script>
+    const hexEl = document.getElementById('hex') as HTMLInputElement;
+    const nameEl = document.getElementById('name') as HTMLInputElement;
+    const picker = document.getElementById('picker') as HTMLInputElement;
+    const swatch = document.getElementById('swatch') as HTMLElement;
+    const summary = document.getElementById('summary') as HTMLElement;
+    const xmlCode = document.getElementById('xmlCode') as HTMLElement;
+    const composeCode = document.getElementById('composeCode') as HTMLElement;
+    const res = {
+      hex: document.getElementById('rHex')!,
+      argb: document.getElementById('rArgb')!,
+      rgb: document.getElementById('rRgb')!,
+      hsl: document.getElementById('rHsl')!,
+      white: document.getElementById('rWhite')!,
+      black: document.getElementById('rBlack')!,
+      tone: document.getElementById('rTone')!,
+    };
+
+    const normalise = (raw: string): string | null => {
+      let h = raw.trim().replace(/^#/, '').toUpperCase();
+      if (/^[0-9A-F]{3}$/.test(h)) h = h.split('').map((c) => c + c).join('');
+      if (/^[0-9A-F]{6}$/.test(h)) return h;
+      if (/^[0-9A-F]{8}$/.test(h)) return h.slice(2);
+      return null;
+    };
+
+    const lum = (r: number, g: number, b: number) => {
+      const f = (c: number) => {
+        const s = c / 255;
+        return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+      };
+      return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+    };
+    const contrast = (l1: number, l2: number) => ((Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05));
+
+    const run = () => {
+      const hex = normalise(hexEl.value);
+      if (!hex) {
+        summary.textContent = 'Enter a 3, 6 or 8 digit hex colour.';
+        return;
+      }
+      const r = parseInt(hex.slice(0, 2), 16);
+      const g = parseInt(hex.slice(2, 4), 16);
+      const b = parseInt(hex.slice(4, 6), 16);
+
+      const rn = r / 255, gn = g / 255, bn = b / 255;
+      const max = Math.max(rn, gn, bn), min = Math.min(rn, gn, bn);
+      const l = (max + min) / 2;
+      let h = 0, s = 0;
+      if (max !== min) {
+        const d = max - min;
+        s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+        if (max === rn) h = (gn - bn) / d + (gn < bn ? 6 : 0);
+        else if (max === gn) h = (bn - rn) / d + 2;
+        else h = (rn - gn) / d + 4;
+        h /= 6;
+      }
+
+      const L = lum(r, g, b);
+      const cWhite = contrast(L, 1);
+      const cBlack = contrast(L, 0);
+      const tone = Math.round(L * 100);
+
+      swatch.style.background = `#${hex}`;
+      summary.textContent = `#${hex} · rgb(${r}, ${g}, ${b})`;
+      res.hex.textContent = `#${hex}`;
+      res.argb.textContent = `#FF${hex}`;
+      res.rgb.textContent = `${r}, ${g}, ${b}`;
+      res.hsl.textContent = `${Math.round(h * 360)}°, ${Math.round(s * 100)}%, ${Math.round(l * 100)}%`;
+      res.white.textContent = `${cWhite.toFixed(2)}:1 ${cWhite >= 4.5 ? '✓ AA' : cWhite >= 3 ? '· large text only' : '✗ fails'}`;
+      res.black.textContent = `${cBlack.toFixed(2)}:1 ${cBlack >= 4.5 ? '✓ AA' : cBlack >= 3 ? '· large text only' : '✗ fails'}`;
+      res.tone.textContent = `Tone ${tone} (0 = black, 100 = white)`;
+
+      const name = (nameEl.value.trim() || 'my_color').replace(/[^a-zA-Z0-9_]/g, '_').toLowerCase();
+      xmlCode.textContent = `<color name="${name}">#FF${hex}</color>`;
+      composeCode.textContent = `val ${name.replace(/_([a-z])/g, (_, c) => c.toUpperCase())} = Color(0xFF${hex})`;
+    };
+
+    hexEl.addEventListener('input', run);
+    nameEl.addEventListener('input', run);
+    picker.addEventListener('input', () => {
+      hexEl.value = picker.value.toUpperCase();
+      run();
+    });
+
+    document.querySelectorAll<HTMLButtonElement>('[data-copy]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const source = btn.dataset.copy === 'xml' ? xmlCode : composeCode;
+        try {
+          await navigator.clipboard.writeText(source.textContent ?? '');
+          btn.textContent = 'Copied ✓';
+        } catch {
+          btn.textContent = 'Copy failed';
+        }
+        setTimeout(() => (btn.textContent = btn.dataset.copy === 'xml' ? 'Copy XML' : 'Copy Compose'), 1600);
+      });
+    });
+
+    run();
+  </script>
+</ToolPage>

@@ -1,0 +1,130 @@
+---
+import ToolPage from '../../layouts/ToolPage.astro';
+---
+
+<ToolPage
+  slug="battery-charge-calculator"
+  intro="Estimate how long a phone takes to charge from its current percentage to full, based on battery capacity, charger wattage and realistic charging efficiency."
+  steps={[
+    'Enter the battery capacity in mAh from the device spec sheet.',
+    'Set the charger wattage and the current battery percentage.',
+    'Pick the charging profile — phones taper sharply above 80%, which is why the last 20% takes as long as the first 50%.',
+  ]}
+  faqs={[
+    { q: 'How is charge time calculated?', a: 'Usable charge time ≈ (capacity × (target − current) / 100) ÷ (charger watts × 1000 ÷ battery voltage) × efficiency, plus a constant-voltage taper for the final stretch. The result is an estimate: real devices manage heat and battery health dynamically.' },
+    { q: 'Why is the last 20% so slow?', a: 'Above roughly 80% the charger switches from constant current to constant voltage, so current falls steadily. Most manufacturers slow charging above 80% deliberately to reduce battery wear and heat.' },
+    { q: 'Does a 65W charger charge a phone five times faster than a 13W one?', a: 'Only if the phone supports that protocol and wattage. The handshake caps the negotiated power, often well below the charger rating, and thermal throttling lowers it further during a long session.' },
+    { q: 'What battery voltage should I use?', a: 'Most modern phone cells run at around 3.7–3.87V nominal. The default of 3.85V is a good approximation for current devices; dual-cell designs effectively double the capacity at twice the voltage.' },
+  ]}
+>
+  <div class="field-grid">
+    <div class="field">
+      <label for="capacity">Battery capacity (mAh)</label>
+      <input id="capacity" type="number" value="5000" min="100" step="50" />
+    </div>
+    <div class="field">
+      <label for="watts">Charger power (W)</label>
+      <input id="watts" type="number" value="25" min="1" step="1" />
+    </div>
+    <div class="field">
+      <label for="from">Current level (%)</label>
+      <input id="from" type="number" value="20" min="0" max="100" step="1" />
+    </div>
+    <div class="field">
+      <label for="to">Target level (%)</label>
+      <input id="to" type="number" value="100" min="1" max="100" step="1" />
+    </div>
+    <div class="field">
+      <label for="voltage">Battery voltage (V)</label>
+      <input id="voltage" type="number" value="3.85" min="3" max="5" step="0.05" />
+    </div>
+    <div class="field">
+      <label for="profile">Charging profile</label>
+      <select id="profile">
+        <option value="realistic" selected>Realistic (taper above 80%)</option>
+        <option value="linear">Linear (ideal, no taper)</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="output" style="margin-top: 20px;">
+    <span class="label">Estimated charge time</span>
+    <div id="time" style="font-size: 1.9rem;">—</div>
+    <div id="detail" class="muted" style="margin-top: 8px;"></div>
+  </div>
+
+  <div style="margin-top: 24px;">
+    <table>
+      <thead><tr><th>Band</th><th>Capacity added</th><th>Estimate</th></tr></thead>
+      <tbody id="bands"></tbody>
+    </table>
+  </div>
+
+  <script>
+    const cap = document.getElementById('capacity') as HTMLInputElement;
+    const watts = document.getElementById('watts') as HTMLInputElement;
+    const from = document.getElementById('from') as HTMLInputElement;
+    const to = document.getElementById('to') as HTMLInputElement;
+    const voltage = document.getElementById('voltage') as HTMLInputElement;
+    const profile = document.getElementById('profile') as HTMLSelectElement;
+    const timeEl = document.getElementById('time') as HTMLElement;
+    const detailEl = document.getElementById('detail') as HTMLElement;
+    const bandsEl = document.getElementById('bands') as HTMLElement;
+
+    const EFFICIENCY = 0.87;
+
+    const hoursFor = (startPct: number, endPct: number, capacity: number, w: number, v: number, realistic: boolean) => {
+      if (endPct <= startPct) return 0;
+      // Effective charge current in mA
+      const current = (w * 1000 / v) * EFFICIENCY;
+      const mA = capacity * (endPct - startPct) / 100;
+      let hours = mA / current;
+      if (realistic) {
+        const above80 = Math.max(0, endPct - Math.max(80, startPct));
+        const below80 = (endPct - startPct) - above80;
+        hours = (capacity * below80 / 100) / current;
+        // CV phase: average current roughly 0.45x during the last 20%
+        hours += (capacity * above80 / 100) / (current * 0.45);
+      }
+      return hours;
+    };
+
+    const fmt = (h: number) => {
+      if (!isFinite(h) || h <= 0) return '—';
+      const mins = Math.round(h * 60);
+      return `${Math.floor(mins / 60)}h ${String(mins % 60).padStart(2, '0')}m`;
+    };
+
+    const run = () => {
+      const capacity = Number(cap.value) || 0;
+      const w = Number(watts.value) || 0;
+      const start = Math.min(100, Math.max(0, Number(from.value) || 0));
+      const end = Math.min(100, Math.max(0, Number(to.value) || 0));
+      const v = Number(voltage.value) || 3.85;
+      const realistic = profile.value === 'realistic';
+      if (!capacity || !w || end <= start) {
+        timeEl.textContent = '—';
+        bandsEl.innerHTML = '';
+        return;
+      }
+      const total = hoursFor(start, end, capacity, w, v, realistic);
+      timeEl.textContent = fmt(total);
+      const added = capacity * (end - start) / 100;
+      detailEl.textContent = `${Math.round(added)} mAh into a ${capacity} mAh battery at ${w}W · ${(100 * EFFICIENCY).toFixed(0)}% efficiency · ${(capacity * end / 100 / (w * 1000 / v)).toFixed(2)}h ideal full-charge reference`;
+
+      const bands = [
+        [start, Math.min(50, end)],
+        [Math.max(50, start), Math.min(80, end)],
+        [Math.max(80, start), end],
+      ];
+      bandsEl.innerHTML = bands
+        .filter(([a, b]) => b > a)
+        .map(([a, b]) => `<tr><td>${a}% → ${b}%</td><td>${Math.round(capacity * (b - a) / 100)} mAh</td><td>${fmt(hoursFor(a, b, capacity, w, v, realistic))}</td></tr>`)
+        .join('');
+    };
+
+    [cap, watts, from, to, voltage].forEach((el) => el.addEventListener('input', run));
+    profile.addEventListener('change', run);
+    run();
+  </script>
+</ToolPage>

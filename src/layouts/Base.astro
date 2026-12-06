@@ -1,0 +1,89 @@
+---
+import '../styles/global.css';
+import { tools } from '../data/tools';
+
+export interface Props {
+  title: string;
+  description: string;
+  canonical?: string;
+  jsonLd?: object | object[];
+  noindex?: boolean;
+}
+
+const { title, description, canonical, jsonLd, noindex = false } = Astro.props;
+const site = 'https://androidever.com';
+const path = Astro.url.pathname.replace(/\/$/, '') || '/';
+const url = canonical ?? `${site}${path === '/' ? '' : path}`;
+const blocks = jsonLd ? (Array.isArray(jsonLd) ? jsonLd : [jsonLd]) : [];
+const year = new Date().getFullYear();
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={url} />
+    {noindex && <meta name="robots" content="noindex, follow" />}
+    <meta name="theme-color" content="#080b0a" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="androidever" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={url} />
+    <meta property="og:image" content={`${site}/og.png`} />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={title} />
+    <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={`${site}/og.png`} />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    {blocks.map((block) => (
+      <script type="application/ld+json" set:html={JSON.stringify(block)} />
+    ))}
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="site-header">
+      <div class="wrap header-inner">
+        <a class="logo" href="/">
+          <span class="logo-mark" aria-hidden="true">A</span>
+          android<span>ever</span>
+        </a>
+        <nav class="nav" aria-label="Primary">
+          <a href="/tools/" aria-current={path.startsWith('/tools') ? 'page' : undefined}>All tools</a>
+          <a href="/tools/android-api-level-lookup/">API levels</a>
+          <a href="/tools/adb-command-builder/">ADB</a>
+          <a href="/about/">About</a>
+        </nav>
+        <a class="header-cta" href="/tools/">Browse {tools.length} tools</a>
+      </div>
+    </header>
+    <main id="main">
+      <slot />
+    </main>
+    <footer class="site-footer">
+      <div class="wrap">
+        <div class="footer-inner">
+          <div>
+            <a class="logo" href="/">
+              <span class="logo-mark" aria-hidden="true">A</span>
+              android<span>ever</span>
+            </a>
+            <p style="max-width: 320px; margin: 12px 0 0;">
+              Free, fast utilities for Android developers, designers and power users. No accounts, no uploads — every tool runs in your browser.
+            </p>
+          </div>
+          <div class="footer-links">
+            <a href="/tools/">Tools</a>
+            <a href="/about/">About</a>
+            <a href="/contact/">Contact</a>
+            <a href="/privacy/">Privacy</a>
+          </div>
+        </div>
+        <div class="footer-note">© {year} androidever.com · Built for Android developers</div>
+      </div>
+    </footer>
+  </body>
+</html>

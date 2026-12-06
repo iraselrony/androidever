@@ -1,0 +1,87 @@
+---
+import ToolPage from '../../layouts/ToolPage.astro';
+---
+
+<ToolPage
+  slug="aspect-ratio-calculator"
+  intro="Reduce any resolution to its simplest aspect ratio, match it against the ratios Android actually ships, and scale a design to a new width without distorting it."
+  steps={[
+    'Enter the width and height of the screen, image or video frame.',
+    'Compare the simplified ratio with the common Android presets shown underneath.',
+    'Optionally enter a new width to get the matching height at the same ratio.',
+  ]}
+  faqs={[
+    { q: 'What aspect ratio is a modern Android phone?', a: 'Most phones released since 2019 use 20:9 (for example 1080 × 2400). Others use 19.5:9 on tall flagships, 16:9 on older handsets and 4:3 or 16:10 on tablets.' },
+    { q: 'How do I calculate aspect ratio?', a: 'Divide both numbers by their greatest common divisor. 1440 × 3200 reduces by 160 to 9:20, which is the same ratio as 20:9.' },
+    { q: 'What ratio should app screenshots be?', a: 'Google Play accepts screenshots between 320 and 3840 pixels on each side with a maximum 2:1 ratio, so 1080 × 1920 or 1080 × 2400 both work. Feature graphics should be exactly 1024 × 500.' },
+    { q: 'How do I resize while keeping the ratio?', a: 'Enter the new width in the scale section. The height updates automatically using newHeight = newWidth × (originalHeight ÷ originalWidth).' },
+  ]}
+>
+  <div class="field-grid">
+    <div class="field">
+      <label for="aw">Width</label>
+      <input id="aw" type="number" value="1080" min="1" inputmode="numeric" />
+    </div>
+    <div class="field">
+      <label for="ah">Height</label>
+      <input id="ah" type="number" value="2400" min="1" inputmode="numeric" />
+    </div>
+  </div>
+
+  <div class="output">
+    <span class="label">Aspect ratio</span>
+    <div id="ar" style="font-size: 1.6rem;">—</div>
+    <div id="ardetail" class="muted" style="margin-top: 6px;"></div>
+  </div>
+
+  <div class="field-grid" style="margin-top: 20px;">
+    <div class="field">
+      <label for="neww">Scale to width</label>
+      <input id="neww" type="number" value="720" min="1" inputmode="numeric" />
+    </div>
+    <div class="field">
+      <label>Matching height</label>
+      <input id="newh" type="text" readonly value="1600" />
+    </div>
+  </div>
+
+  <div style="margin-top: 26px;">
+    <span class="label" style="font-family: var(--mono); font-size: 0.7rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted);">Common Android ratios</span>
+    <table style="margin-top: 8px;">
+      <thead><tr><th>Ratio</th><th>Typical use</th><th>Example resolution</th></tr></thead>
+      <tbody>
+        <tr><td>16:9</td><td>Older phones, 1080p video</td><td>1080 × 1920</td></tr>
+        <tr><td>18:9</td><td>2017–2018 phones</td><td>1080 × 2160</td></tr>
+        <tr><td>19.5:9</td><td>Flagships (Pixel, Galaxy S)</td><td>1080 × 2340</td></tr>
+        <tr><td>20:9</td><td>Most 2020+ phones</td><td>1080 × 2400</td></tr>
+        <tr><td>21:9</td><td>Tall cinema phones</td><td>1080 × 2520</td></tr>
+        <tr><td>4:3</td><td>Tablets, foldable inner screens</td><td>1536 × 2048</td></tr>
+        <tr><td>16:10</td><td>Tablets and ChromeOS</td><td>1600 × 2560</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <script>
+    const aw = document.getElementById('aw') as HTMLInputElement;
+    const ah = document.getElementById('ah') as HTMLInputElement;
+    const ar = document.getElementById('ar') as HTMLElement;
+    const ardetail = document.getElementById('ardetail') as HTMLElement;
+    const neww = document.getElementById('neww') as HTMLInputElement;
+    const newh = document.getElementById('newh') as HTMLInputElement;
+
+    const gcd = (a: number, b: number): number => b ? gcd(b, a % b) : a;
+
+    const run = () => {
+      const W = Number(aw.value) || 0;
+      const H = Number(ah.value) || 0;
+      if (!W || !H) return;
+      const d = gcd(W, H);
+      ar.textContent = `${W / d} : ${H / d}`;
+      ardetail.textContent = `Decimal ${(W / H).toFixed(4)} · portrait ${(H / W).toFixed(3)}:1 · ${((W * 100) / H).toFixed(1)}% wide`;
+      const NW = Number(neww.value) || 0;
+      newh.value = NW ? String(Math.round(NW * H / W)) : '';
+    };
+    [aw, ah, neww].forEach((el) => el.addEventListener('input', run));
+    run();
+  </script>
+</ToolPage>

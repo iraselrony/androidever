@@ -1,0 +1,85 @@
+---
+import Base from './Base.astro';
+import { tools } from '../data/tools';
+import type { Tool } from '../data/tools';
+
+export interface Props {
+  slug: string;
+  intro: string;
+  faqs: { q: string; a: string }[];
+  steps?: string[];
+}
+
+const { slug, intro, faqs, steps } = Astro.props;
+const tool = tools.find((t) => t.slug === slug)!;
+const related = tools.filter((t) => t.slug !== slug && t.category === tool.category).slice(0, 3);
+const extra = tools.filter((t) => t.slug !== slug && !related.includes(t)).slice(0, 2);
+const links = [...related, ...extra].slice(0, 4);
+
+const jsonLd = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'WebApplication',
+    name: tool.name,
+    url: `https://androidever.com/tools/${tool.slug}/`,
+    applicationCategory: 'DeveloperApplication',
+    operatingSystem: 'Any',
+    description: tool.description,
+    offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: faqs.map((f) => ({
+      '@type': 'Question',
+      name: f.q,
+      acceptedAnswer: { '@type': 'Answer', text: f.a },
+    })),
+  },
+];
+---
+
+<Base title={`${tool.name} — free Android tool | androidever`} description={tool.description} jsonLd={jsonLd}>
+  <div class="wrap page-head">
+    <nav class="breadcrumb" aria-label="Breadcrumb">
+      <a href="/">Home</a> <span>/</span> <a href="/tools/">Tools</a> <span>/</span> <span>{tool.name}</span>
+    </nav>
+    <h1>{tool.name}</h1>
+    <p class="lede">{intro}</p>
+  </div>
+
+  <div class="wrap">
+    <div class="tool-shell">
+      <slot />
+    </div>
+  </div>
+
+  <div class="narrow" style="padding-top: 40px;">
+    {steps && (
+      <div class="prose">
+        <h2>How to use it</h2>
+        <ol>
+          {steps.map((step) => <li set:html={step} />)}
+        </ol>
+      </div>
+    )}
+    <div class="prose">
+      <h2>Frequently asked questions</h2>
+      <div class="faq">
+        {faqs.map((f) => (
+          <details>
+            <summary>{f.q}</summary>
+            <p>{f.a}</p>
+          </details>
+        ))}
+      </div>
+    </div>
+    <div style="margin-top: 40px;">
+      <div class="kicker">Keep going</div>
+      <h2 style="margin-top: 0; font-size: 1.2rem;">Related Android tools</h2>
+      <div class="related">
+        {links.map((t) => <a href={`/tools/${t.slug}/`}>{t.name}</a>)}
+      </div>
+    </div>
+  </div>
+</Base>

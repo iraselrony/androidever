@@ -1,0 +1,67 @@
+---
+import Base from '../../layouts/Base.astro';
+import ToolCard from '../../components/ToolCard.astro';
+import { tools, categories } from '../../data/tools';
+---
+
+<Base
+  title="All Android tools — converters, ADB builders and dev utilities | androidever"
+  description="Browse every androidever tool: dp/px converter, screen density calculator, ADB and fastboot command builders, API level lookup, JSON to Kotlin, strings.xml escaper and more."
+>
+  <div class="wrap page-head">
+    <nav class="breadcrumb" aria-label="Breadcrumb"><a href="/">Home</a> <span>/</span> <span>Tools</span></nav>
+    <h1>All tools</h1>
+    <p class="lede">Eleven focused utilities for Android design, debugging and publishing. Filter by category or search by name.</p>
+  </div>
+
+  <div class="wrap">
+    <div class="tool-shell" style="padding: 18px 20px;">
+      <div class="field-row">
+        <div class="field" style="flex: 1 1 260px;">
+          <label for="q">Search tools</label>
+          <input id="q" type="search" placeholder="e.g. dp, adb, kotlin, colour" autocomplete="off" />
+        </div>
+        <div class="field" style="flex: 1 1 200px;">
+          <label for="cat">Category</label>
+          <select id="cat">
+            <option value="">All categories</option>
+            {categories.map((c) => <option value={c}>{c}</option>)}
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <div class="tool-grid" id="grid" style="margin-top: 22px;">
+      {tools.map((tool) => (
+        <div class="tool-item" data-cat={tool.category} data-text={`${tool.name} ${tool.short} ${tool.keywords.join(' ')}`.toLowerCase()}>
+          <ToolCard tool={tool} />
+        </div>
+      ))}
+    </div>
+    <p id="empty" class="muted center" style="display: none; padding: 30px 0;">No tools match that search.</p>
+  </div>
+
+  <script>
+    const q = document.getElementById('q') as HTMLInputElement;
+    const cat = document.getElementById('cat') as HTMLSelectElement;
+    const items = Array.from(document.querySelectorAll<HTMLElement>('.tool-item'));
+    const empty = document.getElementById('empty') as HTMLElement;
+    const apply = () => {
+      const term = q.value.trim().toLowerCase();
+      const c = cat.value;
+      let shown = 0;
+      items.forEach((el) => {
+        const okText = !term || el.dataset.text!.includes(term);
+        const okCat = !c || el.dataset.cat === c;
+        const show = okText && okCat;
+        el.style.display = show ? '' : 'none';
+        if (show) shown++;
+      });
+      empty.style.display = shown ? 'none' : 'block';
+    };
+    q.addEventListener('input', apply);
+    cat.addEventListener('change', apply);
+    const preset = new URLSearchParams(location.search).get('q');
+    if (preset) { q.value = preset; apply(); }
+  </script>
+</Base>

@@ -1,0 +1,42 @@
+---
+import Base from '../layouts/Base.astro';
+---
+
+<Base
+  title="Contact androidever"
+  description="Report a bug, request an Android tool or send a correction to androidever."
+>
+  <div class="wrap page-head">
+    <nav class="breadcrumb" aria-label="Breadcrumb"><a href="/">Home</a> <span>/</span> <span>Contact</span></nav>
+    <h1>Contact</h1>
+    <p class="lede">Bugs, corrections and tool requests are all welcome. Email is the fastest route.</p>
+  </div>
+
+  <div class="narrow">
+    <div class="tool-shell">
+      <div class="field-grid">
+        <div class="field" style="grid-column: 1 / -1;">
+          <label>Email</label>
+          <div style="font-family: var(--mono); font-size: 1.05rem;">
+            <a href="mailto:hello@androidever.com" style="color: var(--accent);">hello@androidever.com</a>
+          </div>
+          <span class="hint">Include the tool name and, if the output is wrong, the input you used.</span>
+        </div>
+      </div>
+      <div class="note" style="margin-top: 20px;">
+        Feature requests that come with a concrete use case get built first. "I need to convert an
+        APK's versionCode to a version name" is a great request; "add more tools" is not.
+      </div>
+    </div>
+
+    <div class="prose" style="margin-top: 34px;">
+      <h2>What is worth reporting</h2>
+      <ul>
+        <li>A conversion that disagrees with the Android source or a real device.</li>
+        <li>A command in the ADB or fastboot builder that does not work as written.</li>
+        <li>A missing Android version in the API level table.</li>
+        <li>A page that breaks on a small screen or with a screen reader.</li>
+      </ul>
+    </div>
+  </div>
+</Base>
