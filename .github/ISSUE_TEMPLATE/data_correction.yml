@@ -1,0 +1,24 @@
+name: Data correction
+description: A missing Android version, a wrong API level, an outdated Play Store limit or a bad command flag.
+labels: [data]
+body:
+  - type: input
+    id: where
+    attributes:
+      label: Where
+      placeholder: Android version & API level lookup
+    validations:
+      required: true
+  - type: textarea
+    id: fix
+    attributes:
+      label: What should it say
+    validations:
+      required: true
+  - type: input
+    id: source
+    attributes:
+      label: Source
+      description: Link to developer.android.com, AOSP, Play Console help or similar.
+    validations:
+      required: true

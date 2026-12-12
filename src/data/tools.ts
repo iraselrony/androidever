@@ -119,6 +119,16 @@ export const tools: Tool[] = [
     icon: 'W',
     keywords: ['battery charge time', 'mah calculator', 'watt charging', 'phone charging speed'],
   },
+  {
+    slug: 'keystore-signing-commands',
+    name: 'Keystore & signing command builder',
+    short: 'Generate keytool, apksigner and zipalign commands, and get SHA-1/SHA-256 fingerprints.',
+    description:
+      'Build the exact keytool, apksigner and zipalign commands for creating a release keystore, printing SHA-1 and SHA-256 fingerprints for Firebase or Google Sign-In, signing and verifying APKs, and exporting an upload certificate.',
+    category: 'Publishing',
+    icon: 'SHA',
+    keywords: ['sha1 fingerprint android', 'keytool command', 'apksigner verify', 'generate keystore', 'debug keystore sha1'],
+  },
 ];
 
 export const toolBySlug = (slug: string) => tools.find((t) => t.slug === slug)!;

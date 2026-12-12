@@ -1,0 +1,25 @@
+name: Tool request
+description: Suggest a new Android utility.
+labels: [tool-request]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: The task you repeat
+      description: What do you keep looking up or doing by hand? Concrete use cases get built first.
+      placeholder: I need to turn an APK's versionCode into a readable version name for release notes.
+    validations:
+      required: true
+  - type: textarea
+    id: io
+    attributes:
+      label: Input and output
+      description: What would you paste in, and what should come out?
+    validations:
+      required: true
+  - type: checkboxes
+    id: client
+    attributes:
+      label: Constraints
+      options:
+        - label: This can run entirely in the browser (no server, no upload).

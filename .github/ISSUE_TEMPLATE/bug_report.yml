@@ -1,0 +1,31 @@
+name: Bug report
+description: A tool gives a wrong result, a command does not work, or a page breaks.
+labels: [bug]
+body:
+  - type: input
+    id: tool
+    attributes:
+      label: Tool
+      description: Which tool or page? A URL is perfect.
+      placeholder: https://androidever.com/tools/dp-px-converter/
+    validations:
+      required: true
+  - type: textarea
+    id: input
+    attributes:
+      label: What you entered
+      description: The exact input or options you used.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected vs. what you got
+      description: If the correct answer comes from Android docs, source or a real device, link or describe it.
+    validations:
+      required: true
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and device
+      placeholder: Chrome 131 on Pixel 8

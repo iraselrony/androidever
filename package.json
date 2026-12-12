@@ -1,12 +1,33 @@
 {
   "name": "androidever",
+  "version": "1.1.0",
+  "description": "Free, open-source, browser-based tools for Android developers, designers and power users.",
   "type": "module",
-  "version": "1.0.0",
   "private": true,
+  "license": "MIT",
+  "homepage": "https://androidever.com",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/iraselrony/androidever.git"
+  },
+  "bugs": {
+    "url": "https://github.com/iraselrony/androidever/issues"
+  },
+  "keywords": [
+    "android",
+    "android-tools",
+    "adb",
+    "fastboot",
+    "dp-to-px",
+    "keytool",
+    "developer-tools",
+    "astro"
+  ],
   "scripts": {
     "dev": "astro dev",
     "build": "astro build",
-    "preview": "astro preview"
+    "preview": "astro preview",
+    "check": "astro build && node scripts/check-tools.mjs"
   },
   "dependencies": {
     "astro": "^5.10.0",
